@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knowledge-assistant"
+version = "0.1.0"
+description = "Enterprise AI Knowledge & Research Assistant built with LangGraph"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    # API
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    # Agent orchestration
+    "langgraph>=0.2",
+    "langchain-core>=0.3",
+    # Database
+    "psycopg[binary]>=3.2",
+    "pgvector>=0.3",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    # Config and validation
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    # Model providers
+    "openai>=1.50",   # Azure OpenAI (chat + embeddings)
+    "groq>=0.11",     # Groq (chat)
+    "tenacity>=8.5",  # retries with backoff
+    # Ingestion
+    "tiktoken>=0.8",
+    "pypdf>=5.0",
+    "python-docx>=1.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+    "ruff>=0.8",
+    "mypy>=1.11",
+    "pre-commit>=3.8",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
