@@ -16,24 +16,22 @@ def main() -> int:
     print(f"Chat provider: {settings.chat_provider}")
     try:
         chat = get_chat_model(settings)
-        reply = chat.generate(
-            [{"role": "user", "content": "Reply with exactly five words about databases."}],
-            max_tokens=30,
-        )
-        print(f"OK    chat answered: {reply.strip()!r}")
+        reply = chat.invoke("Reply with exactly five words about databases.")
+        print(f"OK    chat answered: {str(reply.content).strip()!r}")
     except Exception as exc:  # a check script should report, not crash
         ok = False
         print(f"FAIL  chat: {type(exc).__name__}: {exc}")
 
     try:
         embedder = get_embedder(settings)
-        vectors = embedder.embed(["hello", "public financial management"])
+        vectors = embedder.embed_documents(["hello", "public financial management"])
         size = len(vectors[0])
         matches = size == settings.embedding_dimensions and len(vectors) == 2
         ok = ok and matches
+        status = "OK  " if matches else "FAIL"
         print(
-            f"{'OK  ' if matches else 'FAIL'}  embeddings: {len(vectors)} vectors of "
-            f"{size} dimensions (expected {settings.embedding_dimensions})"
+            f"{status}  embeddings: {len(vectors)} vectors of {size} dimensions "
+            f"(expected {settings.embedding_dimensions})"
         )
     except Exception as exc:
         ok = False

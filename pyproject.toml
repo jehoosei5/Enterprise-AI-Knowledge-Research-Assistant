@@ -24,9 +24,9 @@ dependencies = [
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
     # Model providers
-    "openai>=1.50",   # Azure OpenAI (chat + embeddings)
-    "groq>=0.11",     # Groq (chat)
-    "tenacity>=8.5",  # retries with backoff
+    "langchain-openai>=0.2",   # Azure OpenAI (chat + embeddings)
+    "langchain-groq>=0.2",     # Groq (chat)
+    "langchain-text-splitters>=0.3",
     # Ingestion
     "tiktoken>=0.8",
     "pypdf>=5.0",
