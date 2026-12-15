@@ -29,3 +29,5 @@ def configure_logging(level: str = "INFO") -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(level.upper())
+    for noisy in ("httpx", "httpx2", "httpcore", "openai", "groq"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)

@@ -18,12 +18,12 @@ class Settings(BaseSettings):
 
     # Groq
     groq_api_key: SecretStr | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
 
     # Azure OpenAI (chat and embeddings)
     azure_openai_endpoint: str | None = None
     azure_openai_api_key: SecretStr | None = None
-    azure_openai_api_version: str = "2024-10-21"
+    azure_openai_api_version: str = "2025-04-01-preview"
     azure_openai_chat_deployment: str | None = None
     azure_openai_embedding_deployment: str | None = None
 
@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     chunk_size_tokens: int = 600
     chunk_overlap_tokens: int = 90
     top_k: int = 5
+    retrieval_min_score: float = 0.25  # cheap floor; the validator in Phase 2 does the real check
 
     log_level: str = "INFO"
 
