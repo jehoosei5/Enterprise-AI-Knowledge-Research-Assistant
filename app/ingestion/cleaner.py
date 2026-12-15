@@ -3,13 +3,15 @@
 import logging
 import re
 from collections import Counter
-
+import unicodedata
 from langchain_core.documents import Document
 
 logger = logging.getLogger(__name__)
 
 MIN_PAGES_FOR_REPEAT_DETECTION = 5
 MAX_BOILERPLATE_LINE_LENGTH = 120
+# Table-of-contents lines
+TOC_LINE = re.compile(r"\.{4,}\s*\d*\s*$")
 
 
 def _normalise(line: str) -> str:
@@ -33,6 +35,7 @@ def find_repeated_lines(pages: list[Document], threshold: float = 0.4) -> set[st
 
 
 def clean_text(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text)  # ligatures: ﬂ -> fl, ﬀ -> ff
     text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)  # manage-\nment -> management
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
@@ -47,7 +50,7 @@ def clean_pages(pages: list[Document], threshold: float = 0.4) -> list[Document]
 
     cleaned: list[Document] = []
     for page in pages:
-        kept = [line for line in page.page_content.splitlines() if _normalise(line) not in repeated]
+        kept = [line for line in page.page_content.splitlines() if _normalise(line) not in repeated and not TOC_LINE.search(line)]
         text = clean_text("\n".join(kept))
         if text:
             cleaned.append(Document(page_content=text, metadata=dict(page.metadata)))
