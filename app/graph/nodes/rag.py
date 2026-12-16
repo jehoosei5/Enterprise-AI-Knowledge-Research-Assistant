@@ -1,4 +1,4 @@
-"""Nodes for the basic RAG graph: retrieve, answer, cite."""
+"""Nodes for the RAG route: retrieve, answer, cite."""
 
 from collections.abc import Callable
 from typing import Any
@@ -7,7 +7,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.retrievers import BaseRetriever
 
 from app.graph.schemas import GroundedAnswer
-from app.graph.state import RagState
+from app.graph.state import AgentState
 
 NOT_FOUND = "I could not find this in the documents."
 
@@ -19,15 +19,18 @@ Rules:
 - A passage that is merely about a related topic does not count. It must actually answer the
   question.
 - Put the numbers of the passages you used in cited_passages.
+- Answer in one or two complete sentences.
 - Be concise and do not add facts that are not in the passages."""
 
-Node = Callable[[RagState], dict[str, Any]]
+Node = Callable[[AgentState], dict[str, Any]]
 
 
 def make_retrieve(retriever: BaseRetriever) -> Node:
-    def retrieve(state: RagState) -> dict[str, Any]:
-        documents = retriever.invoke(state["question"])
-        chunks = [
+    def retrieve(state: AgentState) -> dict[str, Any]:
+        # On a retry the rewritten query is used. The user's own question is never changed.
+        query = state.get("search_query") or state["question"]
+        documents = retriever.invoke(query)
+        found = [
             {
                 "chunk_id": doc.metadata.get("chunk_id"),
                 "text": doc.page_content,
@@ -38,12 +41,17 @@ def make_retrieve(retriever: BaseRetriever) -> Node:
             }
             for doc in documents
         ]
-        return {"chunks": chunks}
+
+        # Evidence builds up: passages the validator already accepted are kept on a retry.
+        kept = state.get("chunks", []) if state.get("retries", 0) > 0 else []
+        seen = {chunk["chunk_id"] for chunk in kept}
+        merged = kept + [chunk for chunk in found if chunk["chunk_id"] not in seen]
+        return {"chunks": merged, "tried_queries": [*state.get("tried_queries", []), query]}
 
     return retrieve
 
 
-def _format_passages(chunks: list[dict[str, Any]]) -> str:
+def format_passages(chunks: list[dict[str, Any]]) -> str:
     return "\n\n".join(
         f"[{number}] ({chunk['citation']})\n{chunk['text']}"
         for number, chunk in enumerate(chunks, start=1)
@@ -53,12 +61,12 @@ def _format_passages(chunks: list[dict[str, Any]]) -> str:
 def make_answer(llm: BaseChatModel) -> Node:
     structured_llm = llm.with_structured_output(GroundedAnswer)
 
-    def answer(state: RagState) -> dict[str, Any]:
+    def answer(state: AgentState) -> dict[str, Any]:
         messages = [
             ("system", SYSTEM_PROMPT),
             (
                 "human",
-                f"Question: {state['question']}\n\nPassages:\n{_format_passages(state['chunks'])}",
+                f"Question: {state['question']}\n\nPassages:\n{format_passages(state['chunks'])}",
             ),
         ]
         result = structured_llm.invoke(messages)
@@ -69,12 +77,12 @@ def make_answer(llm: BaseChatModel) -> Node:
     return answer
 
 
-def no_evidence(state: RagState) -> dict[str, Any]:
-    """Nothing relevant was retrieved, so we skip the model call entirely."""
+def no_evidence(state: AgentState) -> dict[str, Any]:
+    """Nothing relevant was found, even after rewriting the query."""
     return {"answer": NOT_FOUND, "found": False, "citations": []}
 
 
-def cite(state: RagState) -> dict[str, Any]:
+def cite(state: AgentState) -> dict[str, Any]:
     """Keep only citations that point at real passages. An answer with none is not accepted."""
     draft = state["draft"]
     chunks = state["chunks"]
@@ -95,5 +103,5 @@ def cite(state: RagState) -> dict[str, Any]:
     return {"answer": draft["answer"].strip(), "found": True, "citations": citations}
 
 
-def route_after_retrieve(state: RagState) -> str:
-    return "answer" if state["chunks"] else "no_evidence"
+def route_after_retrieve(state: AgentState) -> str:
+    return "validate" if state["chunks"] else "no_evidence"

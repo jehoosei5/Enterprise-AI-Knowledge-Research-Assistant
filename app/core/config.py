@@ -35,7 +35,9 @@ class Settings(BaseSettings):
     chunk_size_tokens: int = 600
     chunk_overlap_tokens: int = 90
     top_k: int = 5
-    retrieval_min_score: float = 0.25  # cheap floor; the validator in Phase 2 does the real check
+    max_question_chars: int = 2000
+    max_evidence_retries: int = 2 
+    retrieval_min_score: float = 0.25
 
     log_level: str = "INFO"
 

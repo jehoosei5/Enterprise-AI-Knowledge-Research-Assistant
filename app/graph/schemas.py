@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -10,3 +12,33 @@ class GroundedAnswer(BaseModel):
         default_factory=list,
         description="Numbers of the passages the answer is based on, for example [1, 3].",
     )
+
+
+class RouteDecision(BaseModel):
+    """The supervisor's choice of which agent should handle a message."""
+
+    route: Literal["rag", "research", "analysis", "out_of_scope"]
+    reason: str = Field(description="One short sentence explaining the choice.")
+
+class PassageGrade(BaseModel):
+    number: int = Field(description="The passage number, as shown in the prompt.")
+    relevant: bool = Field(
+        description="True if the passage contains information that helps answer the question."
+    )
+
+
+class EvidenceVerdict(BaseModel):
+    """The evidence validator's judgement of the retrieved passages."""
+
+    passages: list[PassageGrade]
+    sufficient: bool = Field(
+        description="True only if the relevant passages together contain what is needed to answer."
+    )
+    missing: str = Field(
+        default="",
+        description="If not sufficient: the information that is missing, as a short phrase.",
+    )
+
+
+class RefinedQuery(BaseModel):
+    query: str = Field(description="A new search query of fewer than 20 words.")
