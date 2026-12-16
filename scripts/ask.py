@@ -1,7 +1,7 @@
-"""Step 7: ask a question and get a cited answer.
+"""Ask a question and get a cited answer.
 
     python scripts/ask.py "What is AWS Cloud9?"
-    python scripts/ask.py -v "What is Azure Kubernetes Service?"   (-v shows retrieved passages)
+    python scripts/ask.py -v "What is Azure Kubernetes Service?"   (-v shows the full trail)
 """
 
 import argparse
@@ -17,7 +17,9 @@ from app.retrieval.retriever import get_retriever
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ask the knowledge base a question.")
     parser.add_argument("question", nargs="+", help="your question")
-    parser.add_argument("-v", "--verbose", action="store_true", help="show retrieved passages")
+    parser.add_argument(
+        "-v", "--verbose", action="store_true", help="show the route and retrieved passages"
+    )
     args = parser.parse_args()
     question = " ".join(args.question)
 
@@ -29,18 +31,39 @@ def main() -> int:
     retriever = get_retriever(
         settings, get_embedder(settings), min_score=settings.retrieval_min_score
     )
-    graph = build_graph(retriever, get_chat_model(settings))
+    graph = build_graph(
+        retriever,
+        get_chat_model(settings),
+        max_question_chars=settings.max_question_chars,
+        max_retries=settings.max_evidence_retries,
+    )
     result = graph.invoke({"question": question})
 
     if args.verbose:
-        print(f"Retrieved {len(result['chunks'])} passage(s) above the score floor:")
-        for number, chunk in enumerate(result["chunks"], start=1):
-            snippet = " ".join(chunk["text"].split())[:100]
-            print(f"  [{number}] {chunk['score']:.3f} {chunk['citation']}  {snippet}")
+        if result.get("blocked"):
+            print("Blocked by guardrails.")
+        else:
+            print(f"Route: {result.get('route', '-')}")
+        queries = result.get("tried_queries", [])
+        if queries:
+            print("Searches:")
+            for number, query in enumerate(queries, start=1):
+                print(f"  {number}. {query}")
+        verdict = result.get("verdict")
+        if verdict:
+            state = "sufficient" if verdict["sufficient"] else "insufficient"
+            missing = f" (missing: {verdict['missing']})" if verdict["missing"] else ""
+            print(f"Evidence check: {state}{missing}, passages dropped: {verdict['dropped']}")
+        chunks = result.get("chunks", [])
+        if chunks:
+            print(f"Passages used ({len(chunks)}):")
+            for number, chunk in enumerate(chunks, start=1):
+                snippet = " ".join(chunk["text"].split())[:100]
+                print(f"  [{number}] {chunk['score']:.3f} {chunk['citation']}  {snippet}")
         print()
 
     print(result["answer"])
-    if result["citations"]:
+    if result.get("citations"):
         print("\nSources:")
         for citation in result["citations"]:
             print(f"  [{citation['number']}] {citation['label']}")
