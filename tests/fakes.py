@@ -8,11 +8,13 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import Field
 
 from app.graph.schemas import (
+    ClaimCheck,
     EvidenceVerdict,
     GroundedAnswer,
     PassageGrade,
     RefinedQuery,
     RouteDecision,
+    Verification,
 )
 
 
@@ -41,12 +43,15 @@ def verdict(grades: dict[int, bool], sufficient: bool, missing: str = "") -> Evi
 class FakeLLM:
     """Stands in for a chat model that supports structured output.
 
-    route:     the supervisor's choice, or None to simulate an unparseable answer
-    response:  the grounded answer (None simulates an unparseable answer)
-    verdicts:  evidence verdicts, one per validation (the last repeats). None means "every
-               passage is relevant and the evidence is sufficient".
-    refined:   rewritten queries, one per refinement (the last repeats). None or [] simulates an
-               unparseable answer.
+    route:         the supervisor's choice, or None to simulate an unparseable answer
+    response:      the grounded answer (None simulates an unparseable answer)
+    responses:     grounded answers, one per answer call (the last repeats). Overrides `response`.
+    verdicts:      evidence verdicts, one per validation (the last repeats). None means "every
+                   passage is relevant and the evidence is sufficient".
+    refined:       rewritten queries, one per refinement (the last repeats). None or [] simulates
+                   an unparseable answer.
+    verifications: fact-check results, one per check (the last repeats). None means "every claim
+                   is supported". A list containing None simulates an unusable verifier answer.
     """
 
     def __init__(
@@ -55,11 +60,18 @@ class FakeLLM:
         route: str | None = "rag",
         verdicts: list[EvidenceVerdict] | None = None,
         refined: list[str] | None = None,
+        responses: list[GroundedAnswer] | None = None,
+        verifications: list[Verification | None] | None = None,
     ):
         self.response = response
         self.route = route
         self.verdicts = verdicts
         self.refined = refined
+        self.responses = responses
+        self.verifications = verifications
+        self.answer_prompts: list[str] = []
+        self.verify_prompts: list[str] = []
+        self.verify_calls = 0
         self.calls = 0  # answer calls
         self.route_calls = 0
         self.validate_calls = 0
@@ -85,10 +97,29 @@ class FakeLLM:
                 index = min(self.refine_calls - 1, len(self.refined) - 1)
                 return RefinedQuery(query=self.refined[index])
 
+            if schema is Verification:
+                self.verify_calls += 1
+                self.verify_prompts.append(messages[1][1])
+                if self.verifications is None:
+                    return checks(("the answer", True))
+                return self.verifications[min(self.verify_calls - 1, len(self.verifications) - 1)]
+
             self.calls += 1
+            self.answer_prompts.append(messages[1][1])
+            if self.responses:
+                return self.responses[min(self.calls - 1, len(self.responses) - 1)]
             return self.response
 
         return RunnableLambda(respond)
+
+
+def checks(*claims: tuple[str, bool], reason: str = "") -> Verification:
+    """Build a verification result: checks(("claim one", True), ("claim two", False))."""
+    return Verification(
+        claims=[
+            ClaimCheck(claim=text, supported=ok, reason="" if ok else reason) for text, ok in claims
+        ]
+    )
 
 
 def make_doc(text, title, page, score=0.6, chunk_id=None):

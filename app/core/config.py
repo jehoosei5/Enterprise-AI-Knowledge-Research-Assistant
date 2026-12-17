@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     top_k: int = 5
     max_question_chars: int = 2000
     max_evidence_retries: int = 2 
+    max_regenerations: int = 2
     retrieval_min_score: float = 0.25
 
     log_level: str = "INFO"

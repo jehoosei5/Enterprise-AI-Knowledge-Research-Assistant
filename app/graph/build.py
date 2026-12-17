@@ -9,11 +9,13 @@ from app.graph.nodes.rag import (
     make_answer,
     make_retrieve,
     no_evidence,
+    route_after_cite,
     route_after_retrieve,
 )
 from app.graph.nodes.respond import decline
 from app.graph.nodes.stubs import analysis_agent, research_agent
 from app.graph.nodes.supervisor import make_supervisor, route_after_supervisor
+from app.graph.nodes.verify import make_verifier, route_after_verify, unverified
 from app.graph.state import AgentState
 
 
@@ -22,10 +24,14 @@ def build_graph(
     llm: BaseChatModel,
     max_question_chars: int = 2000,
     max_retries: int = 2,
+    max_regenerations: int = 2,
 ):
     """
     START -> guardrails -> supervisor -> one of:
-        rag:          retrieve -> validate -> answer -> cite
+        rag:          retrieve -> validate -> answer -> cite -> verify -> END
+                                     |                             |  unsupported claims:
+                                     |                             |  answer again (limited), or
+                                     |                             |  unverified
                                      |  insufficient: query_refiner -> supervisor -> retrieve ...
                                      |  out of retries, or nothing found: no_evidence
         research:     research_agent   (placeholder)
@@ -43,6 +49,8 @@ def build_graph(
     graph.add_node("query_refiner", make_refiner(llm))
     graph.add_node("answer", make_answer(llm))
     graph.add_node("cite", cite)
+    graph.add_node("verify", make_verifier(llm, max_regenerations))
+    graph.add_node("unverified", unverified)
     graph.add_node("no_evidence", no_evidence)
     graph.add_node("research_agent", research_agent)
     graph.add_node("analysis_agent", analysis_agent)
@@ -75,8 +83,15 @@ def build_graph(
     )
     graph.add_edge("query_refiner", "supervisor")
     graph.add_edge("answer", "cite")
-    for terminal in ("cite", "no_evidence", "decline", "research_agent", "analysis_agent"):
+    graph.add_conditional_edges("cite", route_after_cite, {"verify": "verify", "end": END})
+    graph.add_conditional_edges(
+        "verify",
+        route_after_verify,
+        {"end": END, "answer": "answer", "unverified": "unverified"},
+    )
+    for terminal in ("unverified", "no_evidence", "decline", "research_agent", "analysis_agent"):
         graph.add_edge(terminal, END)
 
-    # Each retry adds about four steps, so allow room for the configured number of retries
-    return graph.compile().with_config(recursion_limit=15 + 5 * max_retries)
+    # Each evidence retry adds about four steps, each answer rewrite about three
+    limit = 20 + 5 * max_retries + 4 * max_regenerations
+    return graph.compile().with_config(recursion_limit=limit)

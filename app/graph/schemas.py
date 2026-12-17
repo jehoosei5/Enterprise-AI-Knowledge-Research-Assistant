@@ -42,3 +42,16 @@ class EvidenceVerdict(BaseModel):
 
 class RefinedQuery(BaseModel):
     query: str = Field(description="A new search query of fewer than 20 words.")
+
+class ClaimCheck(BaseModel):
+    claim: str = Field(description="One factual claim taken from the answer.")
+    supported: bool = Field(
+        description="True only if the cited passages state this claim or it follows directly."
+    )
+    reason: str = Field(default="", description="If unsupported: what is wrong, briefly.")
+
+
+class Verification(BaseModel):
+    """The citation verifier's claim-by-claim check of an answer."""
+
+    claims: list[ClaimCheck]

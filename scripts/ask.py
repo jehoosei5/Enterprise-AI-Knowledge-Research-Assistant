@@ -36,6 +36,7 @@ def main() -> int:
         get_chat_model(settings),
         max_question_chars=settings.max_question_chars,
         max_retries=settings.max_evidence_retries,
+        max_regenerations=settings.max_regenerations
     )
     result = graph.invoke({"question": question})
 
@@ -54,6 +55,15 @@ def main() -> int:
             state = "sufficient" if verdict["sufficient"] else "insufficient"
             missing = f" (missing: {verdict['missing']})" if verdict["missing"] else ""
             print(f"Evidence check: {state}{missing}, passages dropped: {verdict['dropped']}")
+        check = result.get("verification")
+        if check:
+            if not check["checked"]:
+                print("Fact-check: skipped (the verifier gave no usable result)")
+            elif check["passed"]:
+                print(f"Fact-check: passed ({check.get('claims', '?')} claim(s) supported)")
+            else:
+                print(f"Fact-check: failed, unsupported: {check['unsupported']}")
+            print(f"Answer rewrites: {result.get('regenerations', 0)}")    
         chunks = result.get("chunks", [])
         if chunks:
             print(f"Passages used ({len(chunks)}):")

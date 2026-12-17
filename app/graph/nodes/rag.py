@@ -62,14 +62,18 @@ def make_answer(llm: BaseChatModel) -> Node:
     structured_llm = llm.with_structured_output(GroundedAnswer)
 
     def answer(state: AgentState) -> dict[str, Any]:
-        messages = [
-            ("system", SYSTEM_PROMPT),
-            (
-                "human",
-                f"Question: {state['question']}\n\nPassages:\n{format_passages(state['chunks'])}",
-            ),
-        ]
-        result = structured_llm.invoke(messages)
+        human = f"Question: {state['question']}\n\nPassages:\n{format_passages(state['chunks'])}"
+
+        # When the verifier rejected an earlier draft, tell the model exactly what was wrong
+        unsupported = state.get("verification", {}).get("unsupported", [])
+        if unsupported:
+            human += (
+                "\n\nYour previous answer contained claims the passages do not support:\n"
+                + "\n".join(f"- {claim}" for claim in unsupported)
+                + "\nWrite the answer again using only what the passages state."
+            )
+
+        result = structured_llm.invoke([("system", SYSTEM_PROMPT), ("human", human)])
         if result is None:  # the model returned something we could not parse
             return {"draft": {"found": False, "answer": "", "cited_passages": []}}
         return {"draft": GroundedAnswer.model_validate(result).model_dump()}
@@ -105,3 +109,7 @@ def cite(state: AgentState) -> dict[str, Any]:
 
 def route_after_retrieve(state: AgentState) -> str:
     return "validate" if state["chunks"] else "no_evidence"
+
+def route_after_cite(state: AgentState) -> str:
+    """Only answers that survived citation checking need fact-checking."""
+    return "verify" if state["found"] else "end"

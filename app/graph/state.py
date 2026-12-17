@@ -26,4 +26,9 @@ class AgentState(TypedDict, total=False):
     found: bool
     citations: list[dict[str, Any]]  
 
+    # citation verifier
+    verification: dict[str, Any]
+    regenerations: int  
+    needs_review: bool
+
 RagState = AgentState
