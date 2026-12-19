@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     groq_model: str = "openai/gpt-oss-120b"
 
+    # If the main chat model fails (rate limit, outage, bad output), try the other provider
+    chat_fallback: bool = True
+    llm_timeout_seconds: float = 60.0
+
     # Azure OpenAI (chat and embeddings)
     azure_openai_endpoint: str | None = None
     azure_openai_api_key: SecretStr | None = None
