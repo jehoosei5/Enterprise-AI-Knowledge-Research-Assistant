@@ -25,7 +25,8 @@ Split the answer into its individual factual claims. For each claim decide wheth
 passages support it: the claim must be stated in the passages or follow directly from them.
 
 A claim that adds a detail, number, name or capability that the passages do not contain is
-unsupported, even if it is true in general. Ignore style and wording."""
+unsupported, even if it is true in general. Ignore style and wording.
+A statement that something is not covered by the passages is not a factual claim, so ignore it."""
 
 
 def _cited_passages(state: AgentState) -> str:

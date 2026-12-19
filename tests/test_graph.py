@@ -77,15 +77,13 @@ def test_out_of_scope_declines_without_searching():
     assert llm.calls == 0
 
 
-def test_research_and_analysis_routes_are_placeholders_for_now():
-    for route in ("research", "analysis"):
-        llm = FakeLLM(GOOD, route=route)
-        result, retriever = _run(llm)
-        assert result["route"] == route
-        assert result["found"] is False
-        assert "not built yet" in result["answer"]
-        assert retriever.queries == []
-
+def test_analysis_route_is_a_placeholder_for_now():
+    llm = FakeLLM(GOOD, route="analysis")
+    result, retriever = _run(llm)
+    assert result["route"] == "analysis"
+    assert result["found"] is False
+    assert "not built yet" in result["answer"]
+    assert retriever.queries == []
 
 def test_unparseable_route_falls_back_to_rag():
     result, _ = _run(FakeLLM(GOOD, route=None))

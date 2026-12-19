@@ -55,3 +55,11 @@ class Verification(BaseModel):
     """The citation verifier's claim-by-claim check of an answer."""
 
     claims: list[ClaimCheck]
+
+
+class ResearchPlan(BaseModel):
+    """The research planner's breakdown of a broad question into searchable sub-questions."""
+
+    sub_questions: list[str] = Field(
+        description="Self-contained questions that together cover every part of the question."
+    )

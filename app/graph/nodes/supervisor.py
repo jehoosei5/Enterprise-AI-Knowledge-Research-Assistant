@@ -62,8 +62,12 @@ def make_supervisor(llm: BaseChatModel) -> Node:
 
 def route_after_supervisor(state: AgentState) -> str:
     """Name of the next node for each route."""
+    route = state["route"]
+    if route in ("rag", "research") and state.get("retries", 0) > 0:
+        # A retry is always one refined search, merged with the passages already accepted
+        return "retrieve"
     return {
         "rag": "retrieve",
-        "research": "research_agent",
+        "research": "plan_research",
         "analysis": "analysis_agent",
-    }.get(state["route"], "decline")
+    }.get(route, "decline")

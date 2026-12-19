@@ -13,20 +13,25 @@ from app.graph.schemas import (
     GroundedAnswer,
     PassageGrade,
     RefinedQuery,
+    ResearchPlan,
     RouteDecision,
     Verification,
 )
 
 
 class FakeRetriever(BaseRetriever):
-    """Returns `documents` every time, or one entry of `batches` per call (the last repeats)."""
+    """Returns `documents` every time, or one entry of `batches` per call (the last repeats).
+    `by_query` gives specific queries their own results."""
 
     documents: list[Document] = []
     batches: list[list[Document]] = Field(default_factory=list)
+    by_query: dict[str, list[Document]] = Field(default_factory=dict)
     queries: list[str] = Field(default_factory=list)
 
     def _get_relevant_documents(self, query, *, run_manager):
         self.queries.append(query)
+        if query in self.by_query:
+            return self.by_query[query]
         if self.batches:
             return self.batches[min(len(self.queries) - 1, len(self.batches) - 1)]
         return self.documents
@@ -50,6 +55,7 @@ class FakeLLM:
                    passage is relevant and the evidence is sufficient".
     refined:       rewritten queries, one per refinement (the last repeats). None or [] simulates
                    an unparseable answer.
+    plan:          the research planner's sub-questions, or None to simulate an unparseable answer
     verifications: fact-check results, one per check (the last repeats). None means "every claim
                    is supported". A list containing None simulates an unusable verifier answer.
     """
@@ -62,6 +68,7 @@ class FakeLLM:
         refined: list[str] | None = None,
         responses: list[GroundedAnswer] | None = None,
         verifications: list[Verification | None] | None = None,
+        plan: list[str] | None = None,
     ):
         self.response = response
         self.route = route
@@ -69,6 +76,9 @@ class FakeLLM:
         self.refined = refined
         self.responses = responses
         self.verifications = verifications
+        self.plan = plan
+        self.plan_calls = 0
+        self.answer_systems: list[str] = []
         self.answer_prompts: list[str] = []
         self.verify_prompts: list[str] = []
         self.verify_calls = 0
@@ -97,6 +107,10 @@ class FakeLLM:
                 index = min(self.refine_calls - 1, len(self.refined) - 1)
                 return RefinedQuery(query=self.refined[index])
 
+            if schema is ResearchPlan:
+                self.plan_calls += 1
+                return None if self.plan is None else ResearchPlan(sub_questions=self.plan)
+
             if schema is Verification:
                 self.verify_calls += 1
                 self.verify_prompts.append(messages[1][1])
@@ -105,6 +119,7 @@ class FakeLLM:
                 return self.verifications[min(self.verify_calls - 1, len(self.verifications) - 1)]
 
             self.calls += 1
+            self.answer_systems.append(messages[0][1])
             self.answer_prompts.append(messages[1][1])
             if self.responses:
                 return self.responses[min(self.calls - 1, len(self.responses) - 1)]

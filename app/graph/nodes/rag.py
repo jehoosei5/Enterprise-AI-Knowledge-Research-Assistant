@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from langchain_core.documents import Document
 from langchain_core.language_models import BaseChatModel
 from langchain_core.retrievers import BaseRetriever
 
@@ -22,7 +23,32 @@ Rules:
 - Answer in one or two complete sentences.
 - Be concise and do not add facts that are not in the passages."""
 
+RESEARCH_PROMPT = """You write a short report that answers a question using ONLY the numbered
+passages provided.
+
+Rules:
+- If the passages do not contain enough to answer, set found to false and leave answer empty.
+  Do this even if you know the answer from your own knowledge.
+- Cover every part of the question that the passages support. If a part of the question is not
+  covered by the passages, say which part is missing instead of guessing.
+- Write 3 to 6 sentences, or a short bullet list when comparing things. Put the passage number
+  in square brackets after each statement, like [2].
+- Put the numbers of all passages you used in cited_passages.
+- Do not add facts that are not in the passages."""
+
 Node = Callable[[AgentState], dict[str, Any]]
+
+
+def document_to_chunk(doc: Document) -> dict[str, Any]:
+    """The plain-dict form of a retrieved passage that is kept in the graph state."""
+    return {
+        "chunk_id": doc.metadata.get("chunk_id"),
+        "text": doc.page_content,
+        "title": doc.metadata.get("title"),
+        "page": doc.metadata.get("page"),
+        "score": doc.metadata.get("score"),
+        "citation": doc.metadata.get("citation"),
+    }
 
 
 def make_retrieve(retriever: BaseRetriever) -> Node:
@@ -30,17 +56,7 @@ def make_retrieve(retriever: BaseRetriever) -> Node:
         # On a retry the rewritten query is used. The user's own question is never changed.
         query = state.get("search_query") or state["question"]
         documents = retriever.invoke(query)
-        found = [
-            {
-                "chunk_id": doc.metadata.get("chunk_id"),
-                "text": doc.page_content,
-                "title": doc.metadata.get("title"),
-                "page": doc.metadata.get("page"),
-                "score": doc.metadata.get("score"),
-                "citation": doc.metadata.get("citation"),
-            }
-            for doc in documents
-        ]
+        found = [document_to_chunk(doc) for doc in documents]
 
         # Evidence builds up: passages the validator already accepted are kept on a retry.
         kept = state.get("chunks", []) if state.get("retries", 0) > 0 else []
@@ -73,7 +89,8 @@ def make_answer(llm: BaseChatModel) -> Node:
                 + "\nWrite the answer again using only what the passages state."
             )
 
-        result = structured_llm.invoke([("system", SYSTEM_PROMPT), ("human", human)])
+        system = RESEARCH_PROMPT if state.get("route") == "research" else SYSTEM_PROMPT
+        result = structured_llm.invoke([("system", system), ("human", human)])
         if result is None:  # the model returned something we could not parse
             return {"draft": {"found": False, "answer": "", "cited_passages": []}}
         return {"draft": GroundedAnswer.model_validate(result).model_dump()}
@@ -109,6 +126,7 @@ def cite(state: AgentState) -> dict[str, Any]:
 
 def route_after_retrieve(state: AgentState) -> str:
     return "validate" if state["chunks"] else "no_evidence"
+
 
 def route_after_cite(state: AgentState) -> str:
     """Only answers that survived citation checking need fact-checking."""
