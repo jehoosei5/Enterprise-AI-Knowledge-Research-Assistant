@@ -43,6 +43,7 @@ def test_unsupported_claim_triggers_a_rewrite_with_feedback():
     assert llm.calls == 2
     assert llm.verify_calls == 2
     assert "it is free forever (not stated)" in llm.answer_prompts[1]
+    assert "Do not replace them" in llm.answer_prompts[1]
     assert "it is free forever" not in llm.answer_prompts[0]
     assert result["answer"] == "Cloud9 is an IDE."
     assert result["found"] is True

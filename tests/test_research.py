@@ -138,3 +138,9 @@ def test_results_of_an_earlier_question_do_not_carry_over():
     assert collect_hits([old], [new]) == [old, new]
     assert collect_hits(None, [new]) == [new]
     assert collect_hits([old], [RESET_HITS]) == []
+
+def test_default_plan_size_and_the_report_prompt_forbids_invented_comparisons():
+    from app.graph.nodes.rag import RESEARCH_PROMPT
+
+    assert ResearchLimits().max_sub_questions == 3
+    assert "Never write your own comparison" in RESEARCH_PROMPT

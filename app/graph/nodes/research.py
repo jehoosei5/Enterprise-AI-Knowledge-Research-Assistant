@@ -20,16 +20,19 @@ Node = Callable[[AgentState], dict[str, Any]]
 PLANNER_PROMPT = """You plan searches over a collection of documents for a broad question.
 Break the question into at most {limit} sub-questions. Each sub-question must:
 - make sense on its own: name the product or topic explicitly and never use "it" or "they"
-- ask for one thing that a short passage could answer
-- together with the others, cover every part of the question, including a direct comparison or
-  relationship if the question asks for one
+- ask for one thing that a short passage could answer, in one short sentence
+- stay within what the question asks. Do not add aspects the question does not mention, such as
+  pricing, limits or use cases.
 
-Use as few sub-questions as the question needs. Do not answer them."""
+Together the sub-questions must cover every part of the question. For a comparison of A and B,
+ask what A is, what B is, and how they differ.
+
+Use as few sub-questions as the question needs. Two or three is typical. Do not answer them."""
 
 
 @dataclass(frozen=True)
 class ResearchLimits:
-    max_sub_questions: int = 4
+    max_sub_questions: int = 3
     passages_per_sub_question: int = 4
     max_passages: int = 10  # in total, after merging, so the later model calls stay small
 

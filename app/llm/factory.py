@@ -83,7 +83,7 @@ def get_chat_model(settings: Settings, temperature: float = 0.0) -> Runnable:
     use_fallback = settings.chat_fallback and ready[fallback_name](settings)
     # With a fallback available, fail fast on the main model instead of waiting through the
     # long retry delays that rate limiting causes.
-    primary = builders[primary_name](settings, temperature, 1 if use_fallback else 5)
+    primary = builders[primary_name](settings, temperature, 0 if use_fallback else 5)
 
     if not use_fallback:
         if settings.chat_fallback:

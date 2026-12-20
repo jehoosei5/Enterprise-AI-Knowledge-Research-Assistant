@@ -32,7 +32,7 @@ def test_groq_is_the_main_model_and_azure_is_the_fallback():
 
 def test_main_model_fails_fast_when_a_fallback_exists():
     llm = get_chat_model(_settings())
-    assert llm.runnable.max_retries == 1
+    assert llm.runnable.max_retries == 0
 
 
 def test_structured_output_is_available_through_the_fallback():

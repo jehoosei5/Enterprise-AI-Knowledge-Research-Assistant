@@ -29,8 +29,12 @@ passages provided.
 Rules:
 - If the passages do not contain enough to answer, set found to false and leave answer empty.
   Do this even if you know the answer from your own knowledge.
+- State only what the passages say. Do not add your own conclusions or inferences.
 - Cover every part of the question that the passages support. If a part of the question is not
   covered by the passages, say which part is missing instead of guessing.
+- When the question compares things, describe each one from the passages. Add a contrast only
+  if a passage states it directly. Otherwise say "The passages do not compare them directly."
+  Never write your own comparison or summary.
 - Write 3 to 6 sentences, or a short bullet list when comparing things. Put the passage number
   in square brackets after each statement, like [2].
 - Put the numbers of all passages you used in cited_passages.
@@ -86,7 +90,8 @@ def make_answer(llm: BaseChatModel) -> Node:
             human += (
                 "\n\nYour previous answer contained claims the passages do not support:\n"
                 + "\n".join(f"- {claim}" for claim in unsupported)
-                + "\nWrite the answer again using only what the passages state."
+                + "\nRewrite the answer without these claims. Do not replace them with new "
+                    "conclusions, comparisons or summaries. A shorter answer is fine."
             )
 
         system = RESEARCH_PROMPT if state.get("route") == "research" else SYSTEM_PROMPT
